@@ -7,9 +7,111 @@ anything that talks to Graph belongs in `Graph/`.
 
 | Script | Purpose |
 | --- | --- |
+| `Add-TimeGuard.ps1` | Adds TimeGuard to a detection and remediation script pair, so their heavy work runs at most once per interval. |
+| `Add-TimeGuard.Tests.ps1` | Pester tests for it. CI runs them on every push. |
 | `Invoke-TextScrub.ps1` | Replaces identifying values in text with consistent placeholders, and puts them back. |
 | `Invoke-TextScrub.Tests.ps1` | Pester tests for it. CI runs them on every push. |
 | `Packaging/` | Preparing Intune Win32 apps: what an installer holds, and what it writes when it runs. See its README. |
+
+## Add-TimeGuard.ps1
+
+Intune starts a remediation package more often than its schedule suggests. For
+a heavy check, such as a full disk scan, that is a problem;
+[TimeGuard](../Templates/Remediation/README.md#timeguard-limiting-heavy-work)
+makes the scripts keep a minimum interval themselves. This script adds it to a
+pair that is already written, whoever wrote it.
+
+It writes guarded copies to another folder. The originals are never changed,
+and neither script is run.
+
+### Prerequisites
+
+| Requirement | Detail |
+| --- | --- |
+| PowerShell | 5.1 or later |
+| Modules | None |
+| Graph scopes | None |
+| Admin consent | Not applicable |
+| Licensing | None to run it. Remediations themselves require Windows Enterprise E3/E5, Windows Education A3/A5, or Windows VDA per user, plus Intune |
+| Role | None to run it. The guarded scripts must run as SYSTEM, because they record their runs under `HKLM` |
+
+### Examples
+
+```powershell
+# Check at most every 14 days, and again after every remediation
+.\Add-TimeGuard.ps1 -DetectionPath .\detect.ps1 -RemediationPath .\remediate.ps1 `
+    -Name DiskScan -IntervalDays 14 -OutputDirectory .\Guarded
+
+# Make every check and say what would be written, writing nothing
+.\Add-TimeGuard.ps1 -DetectionPath .\detect.ps1 -RemediationPath .\remediate.ps1 `
+    -Name DiskScan -IntervalDays 14 -OutputDirectory .\Guarded -WhatIf
+```
+
+`-Name` is the registry key the pair shares, so give every package its own.
+`-RemediationIntervalDays` limits the repairs too; by default every repair runs.
+Compare the copies with the originals, and test them on a device, before
+uploading them.
+
+### When to use it
+
+- **Only for heavy checks.** Guarding a quick one only delays finding the
+  problem.
+- **Only for a pair.** With the detection alone guarded, the check Intune makes
+  after a remediation would be skipped, and the device reported as fixed
+  without anyone having looked. The script therefore asks for both.
+- **Not for a detection-only package.** A finding would be reported once, then
+  hidden by skips.
+
+### Where the guard goes
+
+| Script | Guard |
+| --- | --- |
+| Holds the template's `#region Detect` (detection) or `#region Repair` (remediation), at the top level or directly inside its `try` | Just before that line, so the script's own quick checks still run every time |
+| Any other | Straight after the `param` block, or before the first statement. The whole script counts as heavy work |
+
+The output's `Placement` property says which was used. Encoding, line endings
+and everything else in the script stay as they were.
+
+It refuses a script that does not parse, is signed, already has TimeGuard, or
+uses `begin`, `process`, `end` or `dynamicparam` blocks. Nothing is written
+unless both scripts pass.
+
+### What the guarded scripts report
+
+| Script | Exit | Output | Meaning |
+| --- | --- | --- | --- |
+| Detection | `0` | `Skipped by TimeGuard: last full check <date> UTC.` | Checked within the interval, so not checked this time |
+| Remediation | `1` | `Skipped by TimeGuard: last repair <date> UTC.` | Only with `-RemediationIntervalDays`. Nothing was repaired |
+| Either | the script's own | A `WARNING:` line, then the script's own output | TimeGuard's state could not be read or written, so the script ran |
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success |
+| `1` | A script was refused and nothing was written, or writing failed. The message says why |
+
+### Limits
+
+- **A device that is still broken can look fine.** When a remediation fails and
+  the check after it finds the issue again, later detections are skipped with
+  exit `0` until the interval has passed. Only the `Skipped by TimeGuard` line
+  shows that nothing was checked. Keep the interval as short as the check
+  allows.
+- **A run counts from its start**, even if the script then fails, because the
+  guard cannot see how the script ends.
+- To force a check, delete the package's key under
+  `HKLM\SOFTWARE\EndpointEngineering\TimeGuard` on the device.
+
+### Tests
+
+```powershell
+Invoke-Pester -Path .\Standalone\Add-TimeGuard.Tests.ps1 -Output Detailed
+```
+
+They guard small pairs and the remediation template, then run the copies in
+Windows PowerShell 5.1 as Intune does, with TimeGuard's state pointed at a
+temporary key under `HKCU`.
 
 ## Invoke-TextScrub.ps1
 
