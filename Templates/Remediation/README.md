@@ -122,6 +122,12 @@ To force a full run on a device, delete the key.
 
 ### Adding it to a package
 
+[`Add-TimeGuard.ps1`](../../Standalone/README.md#add-timeguardps1) does it for
+a finished pair, this template's included, and suits most scripts. Add it by
+hand, as below, when the interval should be a parameter, when skips should
+reach the script's log, or when a run that did no heavy work should be taken
+back.
+
 1. Paste the region from `TimeGuard.ps1` into both scripts, unchanged.
 2. Give both scripts a `TimeGuardName` parameter, with the same value in each,
    and a `TimeGuardIntervalDays` parameter.

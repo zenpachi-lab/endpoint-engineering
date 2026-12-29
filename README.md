@@ -56,6 +56,7 @@ Intune nor a tenant.
 
 | Name | What it does |
 | --- | --- |
+| [`Add-TimeGuard.ps1`](Standalone/README.md#add-timeguardps1) | Adds TimeGuard to a detection and remediation script pair you already have, so a heavy check runs at most once per interval however often Intune starts it. Writes guarded copies; the originals stay as they are. |
 | [`Get-InstallerInfo.ps1`](Standalone/Packaging/README.md#get-installerinfops1) | Reads what an Intune Win32 app needs from an MSI, an EXE installer or an `.intunewin` package: codes, install context, silent switches, and suggested commands and detection. |
 | [`Get-UninstallEntry.ps1`](Standalone/Packaging/README.md#get-uninstallentryps1) | Reads the Uninstall registry entries, compares them before and after a test install, and suggests the Intune detection rule, uninstall command and install behavior for each. |
 | [`Invoke-TextScrub.ps1`](Standalone/README.md#invoke-textscrubps1) | Shares only what the reader needs: replaces identifiers in logs and text with consistent placeholders, and restores them. |
