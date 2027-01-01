@@ -1,0 +1,7 @@
+# Blank issues stay open for what the bug form does not fit, such as a question
+# or a mistake in the documentation.
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/zenpachi-lab/endpoint-engineering/security/advisories/new
+    about: For a flaw that someone could exploit. Please do not open a public issue for it.

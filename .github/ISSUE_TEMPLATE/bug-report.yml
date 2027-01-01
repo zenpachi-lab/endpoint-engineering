@@ -1,0 +1,95 @@
+# The form behind "New issue". An issue is public the moment it is posted, and
+# the content scan covers commits, not issues, so the form itself has to ask
+# for identifiers to be removed.
+name: Bug report
+description: A script gives a wrong result, crashes or misses a case.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        **This issue is public as soon as you submit it.** Remove tenant IDs, device names, serial
+        numbers, user names, email addresses and domains from everything you paste.
+        [`Invoke-TextScrub.ps1`](https://github.com/zenpachi-lab/endpoint-engineering/blob/main/Standalone/README.md#invoke-textscrubps1)
+        replaces them with consistent placeholders.
+
+  - type: markdown
+    attributes:
+      value: >-
+        If the flaw is one that someone could exploit,
+        [report it privately](https://github.com/zenpachi-lab/endpoint-engineering/security/advisories/new)
+        instead.
+
+  - type: input
+    id: script
+    attributes:
+      label: Script
+      description: The file name of the script.
+      placeholder: Get-ManagedDeviceInventory.ps1
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Script version
+      description: >-
+        The Version under .NOTES in the script's help. If the script on main has a higher one, try
+        that first: the bug may already be fixed.
+      placeholder: 1.0.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: context
+    attributes:
+      label: How it was run
+      options:
+        - Delivered by Intune, as SYSTEM
+        - By hand on the device
+        - From a workstation, against a tenant
+        - Another way (say how under "What happened")
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: PowerShell version and Windows build
+      description: The output of $PSVersionTable.PSVersion and of winver.
+      placeholder: PowerShell 5.1, Windows 11 build 26100
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the command or the steps that lead to it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or log
+      description: >-
+        The error message or the relevant log lines, with identifiers removed. Shown as plain text,
+        so no code fences are needed.
+      render: text
+
+  - type: checkboxes
+    id: scrubbed
+    attributes:
+      label: Before you submit
+      options:
+        - label: I have removed identifiers and secrets from everything above.
+          required: true
