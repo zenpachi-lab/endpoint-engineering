@@ -5,6 +5,10 @@
 *-Export.csv
 *-Export.json
 # Report output written by scripts in this repo - real device and user data.
+# Every report carries a yyyyMMdd-HHmmss stamp in its name, which is what these
+# match, so a new script's reports are covered from its first run.
+*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]*.csv
+*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]*.json
 *Inventory-*.csv
 *Inventory-*.json
 # Backup-IntuneConfiguration.ps1 output - policy, group and device names.

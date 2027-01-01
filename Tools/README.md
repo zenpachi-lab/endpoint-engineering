@@ -62,8 +62,17 @@ Pester runs with `$ErrorActionPreference = 'Stop'`, because GitHub's PowerShell
 shells start every CI step with it. A test that only passed under a gentler
 preference would pass locally and fail in CI.
 
+Tests of Windows-only scripts skip on Linux, so CI's Windows run under
+PowerShell 7 is the only one that exercises them there.
+
 The module versions live in `$PinnedModule`. Each check imports exactly that
-version and stops with the install command when it is missing.
+version and stops with the install command when it is missing. Raise one there
+after running the checks locally against the new release.
+
+The actions `ci.yml` uses are pinned by commit, with the release in a comment.
+[`.github/dependabot.yml`](../.github/dependabot.yml) proposes updates to them
+monthly, as pull requests that CI checks first. It cannot follow PowerShell
+Gallery modules, so those pins are raised by hand.
 
 The Graph helper tests load `Microsoft.Graph.Authentication` themselves, at
 2.0.0 or later, so they would take whichever copy PowerShell finds first. On a
@@ -99,6 +108,21 @@ keeps that number honest. CLAUDE.md has the rule; this is how it is checked.
 
 It needs git. A base it cannot find fails the check with the command that
 fetches it.
+
+## The Claude Code permission rules
+
+Claude Code sessions in this repository are held to
+[`.claude/settings.json`](../.claude/settings.json). Its permission rules only
+restrict:
+
+- **Blocked:** force-pushes, commits that skip the pre-commit hook, changes to
+  the GitHub repository's settings, unmasked scanner output, and reads of secret
+  files.
+- **Asked about first:** reading tenant exports, reports and backups, pushing,
+  and merging a pull request. Exports and reports are recognised by name, by the
+  same names `.gitignore` uses.
+
+Personal allow rules belong in the git-ignored `.claude/settings.local.json`.
 
 ## The Claude Code hook
 

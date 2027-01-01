@@ -99,6 +99,8 @@
 
     PowerShell    : Windows PowerShell 5.1 only. PowerShell 7 is not present
                     during OOBE and cannot be assumed on a stock device.
+    Kind          : Run by a person on the device, not delivered by Intune, so
+                    the remediation exit code contract does not apply.
     Context       : Administrator or SYSTEM. Reading MDM_DevDetail_Ext01
                     requires elevation; the script checks and says so.
     Encoding      : UTF-8 without BOM, ASCII-only content.
