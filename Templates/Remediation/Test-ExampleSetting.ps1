@@ -52,7 +52,7 @@
 
 .NOTES
     Author        : Tomasz Pietryka
-    Version       : 1.1.0
+    Version       : 1.0.0
     Last updated  : 2026-09-23
 
     PowerShell    : Windows PowerShell 5.1 only. PowerShell 7 has to be

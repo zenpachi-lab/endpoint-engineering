@@ -11,6 +11,13 @@ outside my organisation.
   serials, keys, or secrets — including in examples, comments, and sample output.
   Use obvious placeholders: `<TenantId>`, `<GroupId>`, `user@contoso.com`,
   `00000000-0000-0000-0000-000000000000`.
+- **Real tenant data stays in git-ignored files.** `Sandbox/`, `Reports/`,
+  `IntuneBackup_*/`, `*-Export.csv`, `*-Export.json` and every report a script
+  here writes can hold real device names, serials, users and object IDs. No
+  value from them goes into a tracked file, a commit message, a pull request or
+  an issue, not even shortened or partly masked. A new script that writes a
+  report puts a `yyyyMMdd-HHmmss` stamp in the file name, as the template does:
+  `.gitignore` and `.claude/settings.json` recognise a report by it.
 - **Organise by domain and platform, never by file type.** A script, its payload,
   its detection counterpart, and its README are one unit in one folder. Route by
   what a script acts on and where it runs, not by which API it calls — nearly
@@ -25,9 +32,10 @@ outside my organisation.
   Autopilot `.cmd`, is part of that unit rather than a dependency. Code that
   several scripts need is copied into each of them and kept identical by a
   test, never loaded from a shared file at run time. The exceptions are the
-  two `Tools/` scripts that exist to check this repository, and so run only
+  three `Tools/` scripts that exist to serve this repository, and so run only
   inside a clone: `Invoke-RepositoryCheck.ps1`, which runs its scanner and
-  tests, and `Test-EditedScript.ps1`, which reads its analyzer settings.
+  tests, `Test-EditedScript.ps1`, which reads its analyzer settings, and
+  `Install-GitHook.ps1`, which points git at `Tools/Hooks/`.
 - **`Standalone/` is not a junk drawer.** A script goes there because it is
   genuinely self-contained, not because deciding was hard. Anything that would
   be delivered through Intune or would talk to Graph belongs in the folder that
@@ -40,6 +48,11 @@ outside my organisation.
   `.github/README.md` as a repository README (the workflows are documented in
   the root `README.md` instead), plus `.claude/` and `.vscode/`. CI enforces the
   rule and skips exactly those folders.
+- **Every script has a row in the root `README.md`**, in the group it runs in,
+  linking to its section of the folder's README. A remediation package has one
+  row, linking to its folder. The row is part of adding the script, and changes
+  when the script is renamed or does something new. Nothing checks this.
+  `Templates/` and `Tools/` are not listed.
 - **Every script documents its prerequisites and required permissions** — modules,
   licensing, API permissions, and the role needed to run it.
 - **Every script opens with the SPDX header**, before `#Requires` (below the
@@ -66,8 +79,10 @@ outside my organisation.
 
 - Approved verb-noun naming (`Get-Verb`), PascalCase parameters,
   `[CmdletBinding()]` on every script.
-- `SupportsShouldProcess` on anything that writes, changes, or deletes — and
-  actually gate the change behind `$PSCmdlet.ShouldProcess()`.
+- `SupportsShouldProcess` on anything that changes a tenant, a device, or a file
+  that already exists — and actually gate the change behind
+  `$PSCmdlet.ShouldProcess()`. A script that only reads does not need it for its
+  own log, or for a new report in a folder the caller named.
 - Typed, validated parameters. Use `Mandatory`, `ValidateSet`,
   `ValidateNotNullOrEmpty`, `ValidatePattern`, `ValidateScript` rather than
   discovering bad input halfway through a run.
@@ -90,10 +105,12 @@ outside my organisation.
   - `Modules` — every module the script depends on
   - `Version` — raised with every change to the code; see "Versions" below
 
-## Admin-side and endpoint-side scripts
+## Where a script runs
 
-The two run in different worlds and are written to different rules. Start from
-the matching template; `Templates/README.md` compares them.
+Admin-side and endpoint-side scripts run in different worlds and are written to
+different rules. Start from the matching template; `Templates/README.md`
+compares them. Technician-run and standalone scripts have no template of their
+own: each borrows from one of the two, as below.
 
 **Admin-side** — run by a person against a tenant: Graph queries, bulk
 operations, reporting. Start from `Templates/Script-Template.ps1`. **PowerShell
@@ -136,13 +153,30 @@ must mean "the detection failed", so a broken script never triggers a
 remediation fleet-wide. Remediation scripts verify the change before reporting
 success.
 
-Every remediation package has a `<Noun>.Tests.ps1` that runs its scripts
-through the `#region Remediation test harness` block of
+Every remediation package has a `<Noun>.Tests.ps1`, or `Test-<Noun>.Tests.ps1`
+when it holds a detection script only, that runs its scripts through the
+`#region Remediation test harness` block of
 `Templates/Remediation/ExampleSetting.Tests.ps1`, with stand-ins for whatever
 touches the device, and asserts the exit code and output line of every path.
 The harness and the TimeGuard region follow the same rule as the Graph
 helpers: change the canonical copy, raise its region version, paste the whole
 region over every copy, and run Pester, which fails while any copy differs.
+
+**Technician-run** — run by a person on the device itself, during OOBE or at a
+desk. It lives under `Intune/<Platform>/` and keeps the endpoint-side
+constraints: Windows PowerShell 5.1, no modules, and a log under the same path.
+Start from `Templates/Remediation/Test-ExampleSetting.ps1` for its logging and
+error handling. Intune's exit code contract does not apply: the script has a
+console, may prompt and return objects, and exits `0` for success and `1` for
+failure. It checks for elevation itself when it needs it, and `Kind` under
+`.NOTES` says that a person runs it.
+
+**Standalone** — run by a person, on a workstation or a device, with no sign-in
+and no modules. Start from `Templates/Script-Template.ps1` and take out both
+Graph regions, the sign-in and the disconnect. Declare 5.1 when the script may
+run where only Windows PowerShell exists, such as a clean packaging virtual
+machine, and 7 when it will not. It exits `0` for success and `1` for failure,
+and documents any other code.
 
 ## Versions
 
@@ -178,7 +212,8 @@ script genuinely needs it rather than writing 5.1-compatible code out of habit.
 - Scripts are UTF-8 and **ASCII-only in content**. Intune rejects a BOM when
   script signature enforcement is on, and Windows PowerShell 5.1 misreads
   non-ASCII characters in a UTF-8 file without a BOM. Staying ASCII removes the
-  problem: no smart quotes, no dashes, no accented characters in scripts.
+  problem: no smart quotes, no en or em dashes, no accented characters in
+  scripts.
 
 ## Before committing
 

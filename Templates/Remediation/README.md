@@ -22,7 +22,8 @@ the remediation script that runs when detection reports an issue.
    the part worth keeping.
 4. If the check or the repair is heavy, add TimeGuard (below).
 5. Add a `<Noun>.Tests.ps1` beside the pair, with the test harness pasted into
-   its `BeforeAll` block (see [Tests](#tests)).
+   its `BeforeAll` block (see [Tests](#tests)). A package with a detection
+   script only names it `Test-<Noun>.Tests.ps1`.
 6. Update comment-based help, including `.NOTES`, before committing.
 
 ## Exit codes

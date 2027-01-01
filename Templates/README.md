@@ -25,6 +25,11 @@ need.
 | Reports through | Console output and CSV/JSON reports | Exit code, one STDOUT line, log file |
 | Destructive actions | Gated behind `ShouldProcess`, report-only by default | Gated behind `ShouldProcess`, verified after the change |
 
+Two kinds of script have no template of their own: tools a technician runs on a
+device, and the scripts in `Standalone/`. "Where a script runs" in
+[CLAUDE.md](../CLAUDE.md) says which template each borrows from, and what to
+leave out.
+
 ## The Graph helpers region
 
 `Script-Template.ps1` carries a `#region Graph helpers` block, and every script

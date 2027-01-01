@@ -21,7 +21,7 @@ permissions, examples, and exit codes. The script sits beside it.
 
 From a workstation, through Microsoft Graph, with the
 `Microsoft.Graph.Authentication` module. Read-only unless the description says
-otherwise, and anything that writes supports `-WhatIf`.
+otherwise, and anything that changes the tenant supports `-WhatIf`.
 
 | Name | What it does |
 | --- | --- |
@@ -65,14 +65,23 @@ Intune nor a tenant.
 
 1. **Read its documentation first.** It lists what the script needs (PowerShell
    version, modules, Graph scopes, role, licensing) and what it changes.
-2. **Unblock a downloaded file.** A script downloaded through a browser, or
-   extracted from a downloaded ZIP, is marked as coming from the internet.
-   Under the `RemoteSigned` execution policy PowerShell will not run it unless it
-   is signed, and these scripts are not. Review it, then:
+2. **Let PowerShell run it.** These scripts are not signed, so two things can
+   stop them. A script downloaded through a browser, or extracted from a
+   downloaded ZIP, is marked as coming from the internet, and the `RemoteSigned`
+   execution policy refuses it until the mark is removed. Windows PowerShell on
+   Windows 10 and 11 starts out as `Restricted`, which refuses every script.
+   Review the script, then:
 
    ```powershell
+   # Remove the mark.
    Unblock-File -Path .\Get-ManagedDeviceInventory.ps1
+
+   # Only if Get-ExecutionPolicy says Restricted. Lasts until this window closes.
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
    ```
+
+   A policy your organisation sets through Group Policy overrides the second
+   command.
 
 3. **Ask it for help.** Every script carries comment-based help with its
    parameters, examples and notes:
@@ -84,8 +93,9 @@ Intune nor a tenant.
    The `Version` under its notes rises with every change to the script's code,
    so a copy you kept can be compared with the one here.
 
-4. **Rehearse before you change anything.** Run anything that writes with
-   `-WhatIf` first, and against a test tenant or test device before production.
+4. **Rehearse before you change anything.** Run anything that changes a tenant or
+   a device with `-WhatIf` first, and against a test tenant or test device before
+   production.
 
 ## Repository layout
 
@@ -136,10 +146,9 @@ run against a tenant, `Templates/Remediation/` for scripts that run on a device.
 
 ## Quality gates
 
-Every check lives in [`Tools/Invoke-RepositoryCheck.ps1`](Tools/Invoke-RepositoryCheck.ps1).
-`.github/workflows/ci.yml` runs it on every push and pull request, one check per
-step, and every step runs even after one fails, so a single run shows every
-failure:
+Every check lives in [`Tools/Invoke-RepositoryCheck.ps1`](Tools/Invoke-RepositoryCheck.ps1),
+and `.github/workflows/ci.yml` runs it on every pull request and every push to
+`main`:
 
 | Check | What it enforces | Runs in CI on |
 | --- | --- | --- |
@@ -150,47 +159,25 @@ failure:
 | Versions | A script whose code changed raises its `Version`, a new one declares one, and a shared block whose code changed raises the version on its `#region` line. Comments do not count. | Linux |
 | Pester | Every `*.Tests.ps1` passes under PowerShell 7, and the tests that declare 5.1 pass under Windows PowerShell 5.1 too. | Linux and Windows, PowerShell 7; Windows, 5.1 |
 
-Besides each script's own behaviour, the tests hold the rules the repository
-depends on:
+Besides each script's own behaviour, the tests hold rules that span the
+repository. Every copied block matches its canonical copy, and every remediation
+detection script exits `2`, never `1`, when it fails, so a broken check can never
+start a repair.
 
-- every copied block (the Graph module check, the Graph helpers, TimeGuard, the
-  remediation test harness) matches its canonical copy;
-- no script under `Graph/` declares a module with `#Requires`, which would cost
-  it its exit code under `pwsh -File`;
-- every remediation detection script exits `2`, never `1`, when it fails, so a
-  broken check can never start a repair.
+Every tool CI installs is pinned, so an update arrives as a commit that CI checks
+first. [`Tools/README.md`](Tools/README.md) covers each check in detail, the pins,
+and the settings Claude Code works under in this repository. The conventions the
+checks are derived from are in [CLAUDE.md](CLAUDE.md).
 
-Tests of Windows-only scripts skip on Linux, so the Windows run under
-PowerShell 7 is the one that exercises them there. Pester always runs with
-`$ErrorActionPreference = 'Stop'`, as GitHub's PowerShell shells start every
-step, so a test that fails only in CI fails locally too.
+## Reporting a problem
 
-Every tool CI installs is pinned, so a result changes only with a commit.
-PSScriptAnalyzer, Pester and `Microsoft.Graph.Authentication` are held to exact
-versions in `$PinnedModule` in the check script; raise one there after running
-the checks locally against the new release. A runner's image carries its own
-copy of `Microsoft.Graph.Authentication`, which moves ahead of the pin; the
-tests are given the pinned one all the same. Actions are pinned by commit, with
-the release in a comment, and [`.github/dependabot.yml`](.github/dependabot.yml)
-proposes updates to them monthly as pull requests that CI checks first.
-
-Conventions the checks are derived from (naming, error handling, required
-documentation, and the rule against committing real tenant identifiers) are in
-[CLAUDE.md](CLAUDE.md).
-
-Claude Code sessions in this repo are held to
-[`.claude/settings.json`](.claude/settings.json). Its permission rules only
-restrict: they block force-pushes, commits that skip the pre-commit hook,
-changes to the GitHub repository's settings, unmasked scanner output, and reads
-of secret files, and ask before reading tenant exports, pushing, or merging a
-pull request. Its hook runs PSScriptAnalyzer over each PowerShell file Claude
-edits, so a finding that would fail CI comes back in the same turn. Personal
-allow rules belong in the git-ignored `.claude/settings.local.json`.
-
-## Reporting a security problem
-
-A flaw that someone could exploit is reported privately, not in a public issue.
-[SECURITY.md](SECURITY.md) says how, what counts, and what to expect.
+- **A bug**, such as a wrong result, a crash or a missed case: use the
+  [bug report form](https://github.com/zenpachi-lab/endpoint-engineering/issues/new?template=bug-report.yml).
+  An issue is public as soon as it is posted, so remove tenant IDs, device names
+  and user names first. [`Invoke-TextScrub.ps1`](Standalone/README.md#invoke-textscrubps1)
+  replaces them with placeholders.
+- **A flaw that someone could exploit**: report it privately, not in a public
+  issue. [SECURITY.md](SECURITY.md) says how, what counts, and what to expect.
 
 ## Licence and usage
 
@@ -202,5 +189,5 @@ This is a personal project, developed in my own time from public
 documentation. It is not affiliated with or endorsed by Microsoft or any
 employer of the author.
 
-The scripts change device and tenant configuration. Test them before
+Some of these scripts change device or tenant configuration. Test them before
 production. No warranty; see LICENSE.md.
